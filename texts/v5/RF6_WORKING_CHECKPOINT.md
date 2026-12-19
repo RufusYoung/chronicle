@@ -1,5 +1,9 @@
 # RF6 Working Checkpoint
 
+## 2026-12-19: Shared Mirror Lake, first experience pending
+
+Active plan: [RF6](CHRONICLE_WORLD_FIRST_PLAN_v5.1.md). Planning baseline `b7985f1`, shared shore `1996f65`, runtime/package `1ce7f51` on `codex/player-agency-world-surface`. [Evidence and remaining gate](../../chronicle-godot/texts/reports/2026/2026-12/2026-12-19_mirror_lake.md). No active game tests or uncommitted runtime edits at handoff. Use `builds/h1-windows/MirrorTrial.cmd` for the separate trial slot. Preserve ordinary manual saves. Human evidence must come from a player, not another injected or scripted replay. Earlier entries below are historical.
+
 ## Sep 30: Limited Resume, Situation Prototype 01
 
 The user resumed implementation under CHRONICLE_EMERGENT_SITUATION_BREAKTHROUGH_GUIDE_2026-09-30.md; this supersedes the pause below. The active plan's top section is authoritative. New world_situation_v1 uses real residents and zero authored events/sites/caches, shared stores, finite item/cash transactions and native save. Existing world_roaming_v1 and roaming_manual remain unchanged profiles; new UI slot is situation_manual. Ordinary actions give inline outcomes; in-place waiting is interruptible. No additional content or art imported.
