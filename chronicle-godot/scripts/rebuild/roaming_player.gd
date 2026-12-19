@@ -6,6 +6,7 @@ const Presentation = preload("res://scripts/rebuild/roaming_presentation.gd")
 const FONT = preload("res://art/fonts/SourceHanSerifSC-VF.ttf")
 const EquipmentPanel = preload("res://scripts/rebuild/equipment_journal_panel.gd")
 const WorldAudio = preload("res://scripts/rebuild/world_audio.gd")
+const Portraits = preload("res://scripts/rebuild/pixel_portraits.gd")
 
 var agent = Agent.new()
 var slot := "situation_manual"
@@ -188,7 +189,7 @@ func _process(_delta: float) -> void:
 	if command in ["start", "load"]:
 		print("CHRONICLE_WORLD_READY " + JSON.stringify({"surface": "roaming", "journey_version": agent.model.session.fixture_source_data.get("journey_rules", {}).get("version"), "situation_version": agent.model.session.fixture_source_data.get("situation_rules", {}).get("version", 0), "elapsed_hours": agent.model.session.elapsed_hours_since_start}))
 	if command == "save":
-		_toast.text = "旅途已保存。新版与旧版存档分开存放。"
+		_toast.text = "旅途已保存在独立试玩槽。" if slot == "mirror_trial_v5" else "旅途已保存到当前手动槽。"
 		_toast.show()
 		if _quit_after_save:
 			get_tree().quit()
@@ -314,7 +315,7 @@ func _render() -> void:
 			selector.add_theme_font_size_override("font_size", 17)
 			for situation: Dictionary in situations:
 				selector.add_item("看一看：" + str(situation.title))
-				if situation.subject_id == focus_subject:
+				if situation.subject_id == projected.get("speaker", focus_subject):
 					selector.select(selector.item_count - 1)
 			selector.item_selected.connect(func(index: int) -> void:
 				focus_subject = str(situations[index].subject_id)
@@ -322,7 +323,26 @@ func _render() -> void:
 				offset = 0
 				_render())
 			_story.add_child(selector)
-		_heading = _label(_story, str(projected.title), 28)
+		var heading_parent: Control = _story
+		if page == "scene" and projected.eyebrow == "眼前的局面" and response.observation.get("wilderness_version") == 2:
+			for person: Dictionary in situations:
+				if person.subject_id != projected.get("speaker", ""):
+					continue
+				var face := Portraits.portrait(person.subject_id, int(person.get("portrait_band", -1)))
+				if face == null:
+					break
+				heading_parent = HBoxContainer.new()
+				_story.add_child(heading_parent)
+				var portrait := TextureRect.new()
+				portrait.name = "PresentSpeaker"
+				portrait.texture = face
+				portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				portrait.custom_minimum_size = Vector2(40, 40)
+				portrait.tooltip_text = person.title
+				heading_parent.add_child(portrait)
+				break
+		_heading = _label(heading_parent, str(projected.title), 28)
 		_paragraph = _label(_story, str(projected.body), 21)
 		if response.get("observation", {}).get("situation_continuity", false):
 			_paragraph.max_lines_visible = 5 if get_viewport_rect().size.y < 850 else 7

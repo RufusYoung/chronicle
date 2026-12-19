@@ -1,8 +1,5 @@
 extends "res://tests/sim/interest_pursuit_test.gd"
 
-const Coast = preload("res://scripts/sim/situation/shore_rules.gd")
-
-
 func _run() -> void:
 	var total := 0
 	var taken := 0

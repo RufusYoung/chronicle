@@ -16,6 +16,38 @@ def client(**kwargs):
 
 
 class TransportTest(unittest.TestCase):
+    def test_mirror_witness_escort_and_dated_lead(self):
+        with client(timeout=90) as game:
+            r = game.request("start", mode="play", scenario="echo_realm", seed=81001,
+                             economy_variant="world_situation_v5")
+
+            def take(prefix):
+                nonlocal r
+                row = next(c for c in r["choices"] if c["enabled"] and c["id"].startswith(prefix))
+                r = game.request("act", choice_id=row["choice_id"], confirm=True)
+                self.assertTrue(r["ok"], r.get("receipt"))
+                self.assertEqual(r["receipt"]["control_source"], "code_agent")
+
+            take("wilderness_route.")
+            take("shore_survey:rubble")
+            take("shore_take:rubble:")
+            for _ in range(3):
+                take("situation:wait:60:")
+            self.assertIn("你看到叶川", r["observation"]["wilderness"]["body"])
+            rescue = next(c for c in r["choices"] if c.get("lake_rescue"))
+            take(rescue["id"])
+            self.assertIn("扶叶川", r["observation"]["lake_chronicle"])
+            take("lake:report:" + rescue["subject_id"])
+            self.assertIn("未必还在", r["observation"]["lake_lead"]["text"])
+            slot = f"mirror_revisit_{os.getpid()}"
+            self.assertTrue(game.request("save", slot=slot, overwrite=True)["ok"])
+            restored = game.request("load", slot=slot)
+            self.assertEqual(restored["observation"], r["observation"])
+            r = restored
+            take("wilderness_route.")
+            take("shore_survey:cleft")
+            self.assertNotIn("lake_lead", r["observation"])
+
     def test_mirror_risk_native_restore_and_exit(self):
         with client(timeout=90) as game:
             def act(response, prefix):

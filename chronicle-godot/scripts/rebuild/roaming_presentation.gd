@@ -47,8 +47,8 @@ static func build(response: Dictionary, page: String = "scene", focus_subject: S
 							current = other
 					result.title = current.title
 					result.body = current.body
-					if selected_subject == "":
-						selected_subject = str(current.subject_id)
+					selected_subject = str(current.subject_id)
+					result["speaker"] = selected_subject
 					result.choices = choices.filter(func(c: Dictionary) -> bool: return c.get("subject_id") == current.subject_id and c.get("life_group") == "situation" and c.get("intent") != "whereabouts")
 				else:
 					result.body = "眼下没有可交谈的人。可以原地等候，也可以沿道路离开。"
@@ -77,6 +77,15 @@ static func build(response: Dictionary, page: String = "scene", focus_subject: S
 					result.title = view.wilderness.title
 					result.body = view.wilderness.body
 					result.eyebrow = "浅岸探索 · 可随时从高处撤回"
+					if view.has("lake_lead") and view.lake_lead.location_id == location.id:
+						var seek: String = "shore_survey:" + str(view.lake_lead.feature)
+						if result.choices.any(func(c: Dictionary) -> bool: return c.id == seek):
+							result.eyebrow = view.lake_lead.text
+							result.choices = result.choices.duplicate(true)
+							for choice: Dictionary in result.choices:
+								if choice.id == seek:
+									choice["label"] = "循口信" + str(choice.label)
+									choice["moment_order"] = 0
 					if view.has("lake_moment"):
 						result.eyebrow = view.lake_moment.text
 						result.choices = result.choices.duplicate(true)
@@ -105,6 +114,12 @@ static func build(response: Dictionary, page: String = "scene", focus_subject: S
 			if view.get("situation_continuity", false):
 				result.choices = choices.filter(func(c: Dictionary) -> bool: return c.get("intent") in ["pursue", "follow", "read_notice"]) + result.choices
 				result.body = "循着亲见或听到的消息去找人，也可以另选道路。消息会过时，抵达后须重新确认。"
+				if view.has("lake_lead"):
+					result.body += "\n" + str(view.lake_lead.text)
+					result.choices = result.choices.duplicate(true)
+					for road: Dictionary in result.choices:
+						if road.kind == "travel" and str(road.id).ends_with("." + str(view.lake_lead.location_id)):
+							road["lead_priority"] = -1
 			result.choices.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.get("lead_priority", 5)) < int(b.get("lead_priority", 5)))
 			result.empty = "交锋尚未脱离，先回到现场处理眼前威胁。"
 		"talk":
@@ -116,6 +131,7 @@ static func build(response: Dictionary, page: String = "scene", focus_subject: S
 			if view.get("situation_mode", false):
 				result.body = "在场：" + "、".join(situations.map(func(s: Dictionary) -> String: return str(s.title))) if not situations.is_empty() else "眼下没有人在场，可以原地等候或离开。"
 				result.choices.append_array(choices.filter(func(c: Dictionary) -> bool: return c.get("life_group") == "situation"))
+				result.choices.append_array(choices.filter(func(c: Dictionary) -> bool: return str(c.id).get_slice(":", 0) == "lake" and str(c.id).get_slice(":", 1) in ["report", "tip", "warn", "walk", "decline"]))
 			result.empty = "暂时没有新的话题。已问到的信息保存在旅途记录。"
 		"trade":
 			result.art = LICENSED["3457"]
@@ -199,6 +215,8 @@ static func family(row: Dictionary) -> String:
 
 
 static func scene_rank(row: Dictionary) -> int:
+	if row.get("lake_rescue", false):
+		return 0
 	if row.has("moment_order"):
 		return 1 + int(row.moment_order)
 	if str(row.id).begins_with("lake:foothold:"):

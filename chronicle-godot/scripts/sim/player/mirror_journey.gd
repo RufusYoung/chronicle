@@ -51,6 +51,14 @@ static func willing(snapshot: Variant, p: Dictionary, leaving: bool) -> bool:
 	return Outing.eligible(s) and int(s.get("fatigue", 0)) < 5 and (s.get("temperament") != "cautious" or int(s.get("health", 100)) >= 85)
 
 
+static func recent_injury(mine: Array, person: String, hour: int, place: String, history: Array) -> Dictionary:
+	var seen := last_with(mine, "lake_seen", person)
+	var accident := Shore.latest(history, "wilderness_attempt", place)
+	if seen.is_empty() or accident.is_empty() or accident.passed or accident.fact_id not in seen.source_fact_ids:
+		return {}
+	return accident if hour - Outing.hour(accident) < 2 else {}
+
+
 static func options(session: Variant, snapshot: Variant, actor: Dictionary, shore_actions: Array) -> Array:
 	var site := local_site(session)
 	if site.is_empty() or actor.states.get("daily_route_id", "") != "" or not session.get_combat_encounter_options().is_empty():
@@ -98,15 +106,18 @@ static func options(session: Variant, snapshot: Variant, actor: Dictionary, shor
 		var inquiry := last_with(mine, "situation_inquiry", p.id)
 		var report := last_with(mine, "lake_report", p.id)
 		var pact := last_with(mine, "lake_crossing", p.id)
-		var introduced := not inquiry.is_empty() or not report.is_empty() or not pact.is_empty()
+		var seen := last_with(mine, "lake_seen", p.id)
+		var introduced := not inquiry.is_empty() or not report.is_empty() or not pact.is_empty() or not seen.is_empty()
 		var hurt := int(p.states.get("health", 100)) < 85
 		var witness := Shore.latest(history, "wilderness_attempt", place)
 		var scout := Shore.latest(history, "lake_scout", place)
-		if witness.is_empty() or int(scout.get("at", -1)) > Outing.hour(witness):
+		var witnessed: bool = witness.get("fact_id", "") in seen.get("source_fact_ids", [])
+		if witness.is_empty() or witnessed or int(scout.get("at", -1)) > Outing.hour(witness):
 			witness = scout
-		var new_report: bool = not witness.is_empty() and report.get("heard") != witness.fact_id
-		if (hurt and report.is_empty()) or (new_report and (introduced or shore)):
-			var text := "问%s的伤是怎么来的" % name if hurt and report.is_empty() else "问%s后来在岸边遇到了什么" % name
+		var new_report: bool = not witness.is_empty() and not mine.any(func(f: Dictionary) -> bool:
+			return f.get("fact_type") == "lake_report" and f.get("heard") == witness.fact_id)
+		if (hurt and report.is_empty() and not witnessed) or (new_report and (introduced or shore)):
+			var text := "问%s的伤是怎么来的" % name if hurt and report.is_empty() and witness.is_empty() else "问%s在岸边看到了什么" % name
 			var ask := row("report", text, "只听对方亲历的事，未必知道伤因。", 10, p.id)
 			ask["account"] = witness
 			rows.append(ask)
@@ -168,12 +179,13 @@ static func options(session: Variant, snapshot: Variant, actor: Dictionary, shor
 			if not shore:
 				var plan := Outing.proposal(snapshot, p, session.get_time_summary(), site, session.world_tick_adapter.daily_life_config.get("food_access", {}), session.npc_livelihood_profiles)
 				reason = "「%s。」" % str(plan.get("reason", "我也想看看退水后能捡到什么"))
-			elif not Shore.disoriented(history, place, hour).is_empty():
+			elif not recent_injury(mine, p.id, hour, place, history).is_empty():
 				label = "扶%s上高堤回%s" % [name, str(route.destination_name).get_slice("·", 1)]
-				reason = "对方刚刚失足迷向，护送就要放下眼前的机会。"
+				reason = "对方刚刚失足受伤，护送就要放下眼前的机会。"
 			var together := row("walk", label, reason + "同路出发，受伤可能掉队。照应额外消耗1疲劳。", int(route.hours) * 60, p.id)
 			together["action_id"] += ":" + str(route.route_id)
 			together["route_id"] = route.route_id
+			together["lake_rescue"] = shore and not recent_injury(mine, p.id, hour, place, history).is_empty()
 			together["cost"] = "%d小时 · 额外疲劳1" % route.hours
 			together["requires_confirmation"] = true
 			rows.append(together)
@@ -198,15 +210,17 @@ static func depart(session: Variant, result: Variant, route: Dictionary, partner
 	if source.is_empty():
 		source = last_with(facts, "lake_report", partner)
 	if source.is_empty():
+		source = last_with(facts, "lake_seen", partner)
+	if source.is_empty():
 		return "not_acquainted"
 	var fid := departure_id + ".pair"
 	var target := str(route.to_location_id)
 	var message := "你和%s一同动身。路上各有快慢，约好在路口碰头。" % p.display_name
-	var slip := Shore.disoriented(snapshot.get_facts_by_actor(partner), str(route.from_location_id), now(session))
+	var slip := recent_injury(facts, partner, now(session), str(route.from_location_id), snapshot.get_facts_by_actor(partner))
 	var proof := [source.fact_id, departure_id]
 	if leaving and not slip.is_empty():
 		proof.append(slip.fact_id)
-		message = "%s刚失足，找不到下堤的路。你放下手头的事，陪着走上高堤。" % p.display_name
+		message = "%s刚刚失足。你放下手头的事，扶着伤者走上高堤。" % p.display_name
 		result.add_relationship_change({"source_id": partner, "target_id": player, "axis": "trust", "delta": 2})
 	var travel := {"daily_route_id": route.route_id, "daily_destination_id": target, "daily_travel_remaining": int(route.hours),
 		"daily_departure_fact_id": fid, "daily_goal_id": target, "daily_activity": "traveling", "visible": false,
@@ -221,7 +235,7 @@ static func depart(session: Variant, result: Variant, route: Dictionary, partner
 	result.add_fact(fact)
 	result.add_fact({"fact_id": fid + ".mine", "actor_id": player, "subject_id": partner, "fact_type": "lake_crossing",
 		"location_id": target, "day": session.current_day, "hour": session.current_hour, "at": now(session), "hours": route.hours,
-		"summary": message, "source_fact_ids": [fid]})
+		"summary": message, "rescued": leaving and not slip.is_empty(), "source_fact_ids": [fid]})
 	return ""
 
 
@@ -274,12 +288,16 @@ static func execute(session: Variant, selected: Dictionary) -> Dictionary:
 				text = "%s把袖口往下拉了拉，没有细说伤因。" % name
 				var state: Dictionary = session.stores.state_store.list_states(subject)
 				if state.get("daily_goal_id") != here and session.context.locations.has(state.get("daily_goal_id", "")):
-					text += "「我还得去%s。」" % session.context.locations[state.daily_goal_id].display_name
+					record["stated_destination_id"] = state.daily_goal_id
+					record["statement"] = "「我还得去%s。」" % session.context.locations[state.daily_goal_id].display_name
+					record["absolute_hour"] = now(session)
+					text += record.statement
 			else:
 				var account: Dictionary = selected.account
 				causes.append(account.fact_id)
 				record["heard"] = account.fact_id
-				text = "%s说起第%d天%02d时的岸边。%s" % [name, account.day, account.hour, account.summary]
+				text = "%s说起第%d天%02d时的岸边：「我%s」" % [name, account.day, account.hour, str(account.summary).trim_prefix(name)]
+				record["sightings"] = account.get("sightings", []).duplicate(true)
 		"tip":
 			var survey: Dictionary = selected.survey
 			kind = "lake_told"
@@ -344,6 +362,16 @@ static func describe(session: Variant, view: Dictionary, actions: Array) -> void
 	for f: Dictionary in facts:
 		if str(f.get("fact_type", "")).begins_with("lake_"):
 			view.knowledge.append("第%d天%02d时：%s" % [f.day, f.hour, f.summary])
+		if f.get("fact_type") == "lake_report" and not f.get("sightings", []).is_empty():
+			var source: Dictionary = session.stores.fact_store.get_fact(f.heard)
+			for sighting: Dictionary in f.sightings:
+				if view.exploration_notes.any(func(note: Dictionary) -> bool: return note.location_id == source.location_id and str(note.feature_id).ends_with("." + str(sighting.feature))):
+					continue
+				view["lake_lead"] = {"feature": sighting.feature, "location_id": source.location_id,
+					"text": "%s说第%d天%02d时在%s见过%s，未必还在。" % [
+						session.stores.entity_store.get_entity(f.subject_id).display_name, source.day, source.hour, sighting.place, sighting.item]}
+		elif f.get("fact_type") == "wilderness_survey" and view.has("lake_lead") and f.location_id == view.lake_lead.location_id and str(f.target_id).ends_with("." + str(view.lake_lead.feature)):
+			view.erase("lake_lead")
 	if site.is_empty() or session.stores.state_store.get_state(player, "daily_route_id", "") != "":
 		return
 	var here := str(session.context.location_id)
@@ -422,7 +450,7 @@ static func recollect(session: Variant, view: Dictionary, facts: Array, place: S
 			"lake_crossing":
 				if on_shore:
 					companion = str(f.subject_id)
-					events.append("与%s结伴折返" % session.stores.entity_store.get_entity(companion).display_name)
+					events.append(("扶%s上堤折返" if f.get("rescued", false) else "与%s结伴折返") % session.stores.entity_store.get_entity(companion).display_name)
 			"wilderness_attempt":
 				if on_shore:
 					if f.passed:

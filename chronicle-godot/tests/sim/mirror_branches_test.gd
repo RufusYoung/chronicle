@@ -43,7 +43,39 @@ func _run() -> void:
 		print("DIFF ",strategy, " ", outcomes[strategy], " ", now.stores.fact_store.find_facts_by_type("wilderness_attempt").map(func(f: Dictionary) -> String: return str(f.hour) + " " + str(f.actor_id) + " " + str(f.passed) + " " + str(f.penalty)))
 	_check(outcomes.size() == 4 and outcomes.wait != outcomes.first and outcomes.give != outcomes.first and outcomes.give[3] != "", "other person's injury, choices or gear actually changed")
 	news(game)
+	rescue(game)
 	_finish()
+
+
+func rescue(game: Variant) -> void:
+	var r := _call(game, "load", {"slot": SLOT})
+	for id: String in [ROAD, "shore_survey:rubble", "shore_take:rubble:"]:
+		r = pick(game, r, id)
+	r = until(game, r, 14)
+	if not r.ok:
+		return
+	var rescue_row: Array = r.choices.filter(func(c: Dictionary) -> bool: return c.get("lake_rescue", false) and c.subject_id == SUBJECT)
+	_check(rescue_row.size() == 2, "witness can escort without asking about a known injury first")
+	if rescue_row.is_empty():
+		return
+	var sim: Variant = game.model.session
+	var snap: Variant = sim.PlayerLife.snapshot(sim.context, sim.stores, sim.get_time_summary())
+	var before: int = snap.get_relation(SUBJECT, sim.context.actor_id, "trust", 0)
+	r = pick(game, r, rescue_row[0].id)
+	if not r.ok:
+		return
+	snap = sim.PlayerLife.snapshot(sim.context, sim.stores, sim.get_time_summary())
+	_check(snap.get_relation(SUBJECT, sim.context.actor_id, "trust", 0) == before + 2, "guided return changes trust")
+	_check(r.observation.lake_chronicle.contains("扶叶川上堤折返"), "cost and rescue recalled")
+	r = pick(game, r, "lake:report:" + SUBJECT)
+	if r.ok:
+		_check(not str(r.observation.feedback.body).contains("失足") and str(r.observation.feedback.body).contains("看见了"), "new testimony rather than repeating the witnessed injury")
+		var route := Presentation.build(r, "map")
+		_check(route.body.contains("叶川说") and route.choices[0].id == ROAD, "dated testimony exposes the relevant road")
+		r = pick(game, r, ROAD)
+		_check(Presentation.build(r).choices.any(func(c: Dictionary) -> bool: return c.label.begins_with("循口信")), "return can follow the report without assuming stock")
+		r = pick(game, r, "shore_survey:cleft")
+		_check(not r.observation.has("lake_lead"), "direct observation supersedes testimony")
 
 
 func news(game: Variant) -> void:

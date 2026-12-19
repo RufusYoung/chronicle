@@ -507,7 +507,7 @@ func _public_situation_choice(choice: Dictionary) -> Dictionary:
 		"minutes", "hours", "intent", "subject_id", "wanted_id", "item_id", "item_instance_id", "item_def_id", "slot_id", "clear_slots",
 		"price", "amount", "quantity", "route_id", "destination_id", "destination_name", "source_fact_id", "lead_kind", "purpose", "lead_priority",
 		"approach_id", "required_roll", "check_label", "goal_priority", "goal_effect", "interest_promoted", "foreground", "output_item_def_ids",
-		"wilderness_family", "item_description", "choice_summary"]:
+		"wilderness_family", "item_description", "choice_summary", "lake_rescue"]:
 		if choice.has(key):
 			public[key] = choice[key]
 	return public

@@ -37,9 +37,9 @@ static func proposal(snapshot: Variant, actor: Dictionary, tick: Dictionary, sit
 	var done := not attempt.is_empty() and hour(attempt) >= last
 	var newest := maxi(int(pact.get("at", -101)), int(news.get("at", -101)))
 	var returned := Shore.latest(facts, "lake_return")
-	if not returned.is_empty() and int(returned.at) >= newest:
+	if not returned.is_empty() and int(returned.at) >= newest and now - int(returned.at) < 24:
 		return {}
-	if last >= newest and last >= 0 and (done or not here or now - last > 2 or not survey.found):
+	if last >= newest and last >= 0 and now - last < 24 and (done or not here or now - last > 2 or not survey.found):
 		return {}
 	if not here and not invited and not tipped:
 		if int(tick.hour) < 10 or int(tick.hour) > 15:
@@ -109,7 +109,7 @@ static func _at_shore(snapshot: Variant, stores: Dictionary, tick: Dictionary, s
 	var previous := Shore.latest(facts, "lake_scout", place)
 	var tip := Shore.latest(facts, "lake_tip", place)
 	var pact := Shore.latest(facts, "lake_pact", place)
-	var first: bool = previous.is_empty() or int(previous.at) < maxi(int(tip.get("at", -1)), int(pact.get("at", -1)))
+	var first: bool = previous.is_empty() or now - int(previous.at) >= 24 or int(previous.at) < maxi(int(tip.get("at", -1)), int(pact.get("at", -1)))
 	var result := Result.new()
 	var fid := "fact.lake.%s.%d" % [actor.id, now]
 	var minute := (now - int(site.origin)) * 60
@@ -118,6 +118,7 @@ static func _at_shore(snapshot: Variant, stores: Dictionary, tick: Dictionary, s
 	var penalty := Shore.penalty(site, facts, now) if Shore.calls(site, now) else 0
 	var options := []
 	var seen: Array = []
+	var sightings := []
 	var owns_weapon: bool = snapshot.get_items_for_holder(actor.id).any(func(i: Dictionary) -> bool: return Gear.rating(i, "main_hand") > 0)
 	for feature: Dictionary in site.features:
 		var owner := str(site.binding.features[feature.id])
@@ -129,6 +130,7 @@ static func _at_shore(snapshot: Variant, stores: Dictionary, tick: Dictionary, s
 			if not useful and not (carried.is_empty() and not Shore.rope([item]).is_empty()):
 				continue
 			seen.append(str(item.display_name))
+			sightings.append({"feature": feature.id, "place": feature.name, "item": item.display_name})
 			if first:
 				continue
 			var method := "hand" if carried.is_empty() else "rope"
@@ -151,7 +153,7 @@ static func _at_shore(snapshot: Variant, stores: Dictionary, tick: Dictionary, s
 				"location_id": place, "at": now, "day": tick.day, "hour": tick.hour, "source_fact_ids": [fid],
 				"summary": "%s在勘察时辨清了鸟鸣。" % actor.display_name})
 		result.add_fact({"fact_id": fid, "fact_type": "lake_scout", "actor_id": actor.id, "location_id": place, "at": now,
-			"day": tick.day, "hour": tick.hour, "source_fact_ids": causes, "found": not seen.is_empty(), "seen": seen, "summary": message})
+			"day": tick.day, "hour": tick.hour, "source_fact_ids": causes, "found": not seen.is_empty(), "seen": seen, "sightings": sightings, "summary": message})
 		return result
 	if options.is_empty():
 		return null

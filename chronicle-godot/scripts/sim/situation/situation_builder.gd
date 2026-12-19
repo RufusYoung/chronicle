@@ -31,7 +31,8 @@ static func build(session: Variant) -> Array:
 				visible_items.append({"id": id, "name": item.display_name, "damaged": int(item.condition.durability) < int(item.condition.maximum_durability)})
 		var knowledge: Dictionary = {}
 		for fact: Dictionary in snapshot.get_facts_by_actor(player):
-			if fact.get("fact_type") in ["situation_inquiry", "situation_notice_read"] and fact.get("subject_id") == person.id:
+			var statement: bool = fact.get("fact_type") == "lake_report" and fact.has("statement")
+			if (statement or fact.get("fact_type") in ["situation_inquiry", "situation_notice_read"]) and fact.get("subject_id") == person.id:
 				knowledge = fact
 		var request := Intents.latest_request(snapshot, str(person.id))
 		var heard: bool = not request.is_empty() and player in request.heard_by_ids and Intents.now(snapshot.world_time) < int(request.expires_hour)
@@ -40,6 +41,9 @@ static func build(session: Variant) -> Array:
 			"location_id": location, "goals": [], "blockers": [], "related_items": visible_items,
 			"visible_traces": [], "player_known_facts": [], "provenance": [], "urgency": "unknown",
 			"stakes": "去向与准备由本人决定", "body": "%s在这里。" % person.display_name, "score": 10}
+		if session.fixture_source_data.get("wilderness_rules", {}).get("version") == 2 and "generated_resident" in person.get("tags", []):
+			var age := int(person.states.get("age_years", -1))
+			row["portrait_band"] = -1 if age < 0 else (0 if age < 18 else (65 if age >= 65 else 18))
 		if visible_items.any(func(item: Dictionary) -> bool: return item.damaged):
 			row.body += " 身上的装备已有磨损。"
 			row.visible_traces.append({"kind": "worn_equipment", "source": "visible_equipment"})
