@@ -1,5 +1,9 @@
 # RF6 Working Checkpoint
 
+## 2026-12-19: Focused scene, first experience failed on v5
+
+Baseline `1ea7dec`, runtime `dd759f2`. The player could not identify what mattered or why to approach anyone. [Redesign and checks](../../chronicle-godot/texts/reports/2026/2026-12/2026-12-19_mirror_focus.md). The hypothesis is that a shared need and a visible tradeoff make the first action understandable. Test with a person from `builds/h1-windows/MirrorTrial.cmd` (isolated `mirror_trial_v6`), without directing their choice. Record early stops, including uninteresting forks without a resident. Older checkpoints below are historical. RF6 remains open.
+
 ## 2026-12-19: Shared Mirror Lake, first experience pending
 
 Active plan: [RF6](CHRONICLE_WORLD_FIRST_PLAN_v5.1.md). Planning baseline `b7985f1`, shared shore `1996f65`, runtime/package `1ce7f51` on `codex/player-agency-world-surface`. [Evidence and remaining gate](../../chronicle-godot/texts/reports/2026/2026-12/2026-12-19_mirror_lake.md). No active game tests or uncommitted runtime edits at handoff. Use `builds/h1-windows/MirrorTrial.cmd` for the separate trial slot. Preserve ordinary manual saves. Human evidence must come from a player, not another injected or scripted replay. Earlier entries below are historical.
