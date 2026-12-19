@@ -10,6 +10,8 @@ func run() -> void:
 	root.size = Vector2i(1280, 720)
 	root.content_scale_size = root.size
 	var viewer = Scene.instantiate()
+	viewer.initial_seed = 81001
+	viewer.economy_variant = "world_situation_v4"
 	viewer.auto_load = false
 	viewer.slot = "situation_render_test"
 	root.add_child(viewer)

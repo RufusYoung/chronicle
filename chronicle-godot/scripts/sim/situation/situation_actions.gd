@@ -277,6 +277,10 @@ static func visible_signature(session: Variant) -> String:
 	var shore: Dictionary = session.PlayerLife.Wilderness.site_here(session)
 	if not shore.is_empty():
 		rows.append(["water", session.PlayerLife.Wilderness.conditions(session, shore).phase])
+		var lake: Dictionary = session.PlayerLife.Lake.local_site(session)
+		if not lake.is_empty():
+			rows.append(["call", session.PlayerLife.Lake.Shore.calls(lake, session.PlayerLife.Lake.now(session))])
+			rows.append(["shore_witness", session.PlayerLife.Lake.Shore.latest(session.PlayerLife.Lake.own(session), "lake_seen").get("fact_id", "")])
 	for situation: Dictionary in session.Situations.build(session):
 		rows.append([situation.subject_id, situation.body, situation.get("related_items", [])])
 	for service: Dictionary in session.PlayerLife.Services.options(session):
@@ -316,6 +320,8 @@ static func wait_here(session: Variant, minutes: int) -> Dictionary:
 			break
 		if visible_signature(session) != before or session.Situations.notices(session) != start_notices:
 			reason = "眼前的人或消息发生变化，先停下来看看"
+			if not session.PlayerLife.Wilderness.site_here(session).is_empty():
+				reason = "岸边有了变化，先停下来看看"
 			break
 	return session.PlayerLife.feedback({"success": true, "minutes": passed, "wait_interrupted": passed < minutes},
 		"你在原地等了%d分钟。%s。" % [passed, reason])

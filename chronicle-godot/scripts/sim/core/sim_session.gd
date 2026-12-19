@@ -310,10 +310,10 @@ func start_from_fixture_path(
 		return _start_failure("unsupported_journey_utility_version")
 	if options.get("journey_utility_version", 0) == 1:
 		fixture["journey_utility_rules"] = PlayerLife.Utility.PROFILE.duplicate(true)
-	if options.get("wilderness_version", 0) not in [0, 1]:
+	if options.get("wilderness_version", 0) not in [0, 1, 2]:
 		return _start_failure("unsupported_wilderness_version")
-	if options.get("wilderness_version", 0) == 1:
-		fixture["wilderness_rules"] = WildernessSetup.load_rules()
+	if options.get("wilderness_version", 0) > 0:
+		fixture["wilderness_rules"] = WildernessSetup.load_rules(int(options.wilderness_version))
 	var result := start_from_fixture_data(fixture, raw_rule_paths)
 	if bool(result.get("success", false)):
 		if (
@@ -579,6 +579,8 @@ func start_from_fixture_data(fixture: Dictionary, raw_rule_paths: Array) -> Dict
 		settlement_network_runtime
 	)
 	var daily_config: Dictionary = fixture.get("resident_daily_life", {}).duplicate(true)
+	if WildernessSetup.shared(fixture):
+		daily_config["mirror_sites"] = WildernessSetup.sites(fixture)
 	if fixture.has("situation_rules"):
 		daily_config["situation_rules"] = fixture.situation_rules.duplicate(true)
 	world_tick_adapter.configure_daily_life(daily_config, travel_routes)
@@ -1597,6 +1599,12 @@ func travel(route_id: String, metadata: Dictionary = {}) -> Dictionary:
 		PlayerLife.set_state(departure, str(context.actor_id), "daily_travel_remaining", hours)
 		PlayerLife.set_state(departure, str(context.actor_id), "daily_departure_fact_id", fact_id)
 		PlayerLife.set_state(departure, str(context.actor_id), "daily_activity", "traveling")
+		if metadata.has("lake_partner"):
+			if rush:
+				return _travel_failure("invalid_companion_pace", route_id)
+			var rejected := PlayerLife.Lake.depart(self, departure, route, str(metadata.lake_partner), fact_id)
+			if rejected != "":
+				return _travel_failure(rejected, route_id)
 		departure.mark_resolved("player_departure")
 		if not writer.apply_result(departure, stores):
 			return _travel_failure(departure.error_reason, route_id)
@@ -1611,7 +1619,11 @@ func travel(route_id: String, metadata: Dictionary = {}) -> Dictionary:
 					"hours": int(continued.get("hours", 0)) + 1, "time": get_time_summary()}, true)
 				return PlayerLife.feedback(continued, ("加快脚程，出发时已额外增加2疲劳。" if rush else "") + "动身并走过第一个小时后，" + str(continued.get("player_life_feedback", {}).get("body", "")))
 		var travel_summary := str(departure.facts_added[0].summary)
-		if first_hour.get("success", false) and context.location_id == to_location_id:
+		if metadata.has("lake_partner"):
+			travel_summary = str(departure.facts_added.back().summary)
+			if first_hour.get("success", false) and context.location_id == to_location_id:
+				travel_summary = "你已到达%s。照应同行人额外疲劳+1。" % destination.display_name
+		elif first_hour.get("success", false) and context.location_id == to_location_id:
 			travel_summary = "沿路走了1小时，已经抵达%s。" % destination.display_name
 			if rush:
 				travel_summary += "加快脚程省1小时，额外增加2疲劳。"

@@ -27,6 +27,7 @@ const Situations = preload("res://scripts/sim/situation/situation_actions.gd")
 const Services = preload("res://scripts/sim/player/local_services.gd")
 const Utility = preload("res://scripts/sim/player/journey_utility.gd")
 const Wilderness = preload("res://scripts/sim/player/wilderness_exploration.gd")
+const Lake = preload("res://scripts/sim/player/mirror_journey.gd")
 const PROFILE := {"version": 1, "help_wage": 3, "employer_food_limit": 8}
 const PROFILE_V2 := {"version": 2, "help_wage": 3, "employer_food_limit": 8}
 
@@ -165,7 +166,9 @@ static func options(session: Variant, include_incidents: bool = true) -> Array:
 		rows.append_array(Situations.options(session))
 	rows.append_array(Services.options(session))
 	rows.append_array(Utility.options(session))
-	rows.append_array(Wilderness.options(session))
+	var shore_actions := Wilderness.options(session)
+	rows.append_array(shore_actions)
+	rows.append_array(Lake.options(session, view, actor, shore_actions))
 	var food: Dictionary = Danger.recovery_food(view, str(actor.id))
 	if not food.is_empty() and actor.states.get("hunger", "none") != "none":
 		if session.fixture_source_data.get("content_extension", {}).get("version") == 2:
@@ -396,6 +399,8 @@ static func execute(session: Variant, id: String) -> Dictionary:
 	if selected.is_empty():
 		return {"success": false, "error": "player_life_option_unavailable"}
 	var actor := str(session.context.actor_id)
+	if id.begins_with("lake:"):
+		return Lake.execute(session, selected[0])
 	if id.begins_with("adventure:"):
 		return Journey.execute(session, id)
 	if id.begins_with("situation:"):

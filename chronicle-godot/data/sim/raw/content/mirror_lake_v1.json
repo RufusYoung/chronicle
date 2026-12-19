@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "source_note": "镜湖本体：镜水鸟鸣声使人迷向。鸣叫窗口与落脚代价是北岸生成区的游戏参数。",
+  "bird_period": 4,
+  "call_hours": 2,
+  "penalty": 2,
+  "outing_score": 46,
+  "moments": [
+    {"id":"lost", "text":"回声散不去。绕堤找路，还是停下来听清它？", "actions":["lake:recover:", "lake:listen:"]},
+    {"id":"first_call", "text":"一声从湖面来，一声却在背后。听清它，还是抢在水变前下去？", "actions":["lake:listen:", "shore_take:"]},
+    {"id":"share", "text":"堤上的人也在找落脚处。先教人认路，还是先去取东西？", "actions":["lake:warn:", "shore_take:"]}
+  ]
+}

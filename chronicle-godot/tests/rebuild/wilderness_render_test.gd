@@ -10,11 +10,13 @@ func run() -> void:
 	root.size = Vector2i(1280, 720)
 	root.content_scale_size = root.size
 	var viewer = Scene.instantiate()
+	viewer.initial_seed = 81001
+	viewer.economy_variant = "world_situation_v4"
 	viewer.auto_load = false
 	viewer.slot = "wilderness_render_isolated"
 	root.add_child(viewer)
 	await settled(viewer)
-	check(viewer.response.observation.get("wilderness_version") == 1, "new GUI defaults to explicitly versioned wilderness")
+	check(viewer.response.observation.get("wilderness_version") == 1, "legacy GUI keeps v4 wilderness")
 	await act_id(viewer, "wilderness_route.generated_location.echo_landing.commons.wilderness_location.north_shore_breach")
 	for viewport_size: Vector2i in [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080)]:
 		root.size = viewport_size

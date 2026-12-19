@@ -77,6 +77,17 @@ static func build(response: Dictionary, page: String = "scene", focus_subject: S
 					result.title = view.wilderness.title
 					result.body = view.wilderness.body
 					result.eyebrow = "浅岸探索 · 可随时从高处撤回"
+					if view.has("lake_moment"):
+						result.eyebrow = view.lake_moment.text
+						result.choices = result.choices.duplicate(true)
+						for choice: Dictionary in result.choices:
+							if choice.id in view.lake_moment.choices:
+								choice["moment_order"] = view.lake_moment.choices.find(choice.id)
+				elif view.has("lake_cue"):
+					result.body += "\n" + str(view.lake_cue)
+				if view.get("wilderness_version") == 2:
+					result.choices = result.choices.filter(func(c: Dictionary) -> bool:
+						return not str(c.id).begins_with("lake:") or c.get("subject_id", "") in ["", selected_subject] or not view.get("wilderness", {}).is_empty())
 			elif not event.is_empty():
 				result.merge({"title": event.title, "body": event.body, "eyebrow": "旅途中的一件事",
 					"choices": choices.filter(func(c: Dictionary) -> bool: return str(c.id).begins_with("adventure:"))}, true)
@@ -188,6 +199,16 @@ static func family(row: Dictionary) -> String:
 
 
 static func scene_rank(row: Dictionary) -> int:
+	if row.has("moment_order"):
+		return 1 + int(row.moment_order)
+	if str(row.id).begins_with("lake:foothold:"):
+		return 4
+	if str(row.id).begins_with("lake:"):
+		return {"assist": 1, "recover": 2, "give": 3, "report": 3, "listen": 4, "walk": 11, "warn": 6, "tip": 8, "guide": 13, "mark": 13}.get(str(row.id).get_slice(":", 1), 21)
+	if str(row.id).begins_with("shore_survey:"):
+		return 5
+	if row.get("kind") == "travel" and str(row.id).begins_with("wilderness_route.") and row.get("enabled", true):
+		return 14
 	if row.get("kind") == "combat_encounter":
 		return 0
 	if row.get("life_group") == "exploration":

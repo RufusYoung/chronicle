@@ -29,6 +29,7 @@ if ($smokeExit -ne 0 -or $smokeText -match '(?m)^(ERROR:|SCRIPT ERROR:)' -or $sm
 }
 Copy-Item -LiteralPath (Join-Path $project 'texts\build\H1_WINDOWS_README.md') -Destination (Join-Path $output 'README.md')
 Copy-Item -LiteralPath (Join-Path $project 'texts\build\RF6_FIRST_EXPERIENCE_REVIEW.md') -Destination (Join-Path $output 'FIRST_EXPERIENCE_REVIEW.md')
+Copy-Item -LiteralPath (Join-Path $project 'texts\build\MirrorTrial.cmd') -Destination (Join-Path $output 'MirrorTrial.cmd')
 Copy-Item -LiteralPath (Join-Path $project 'art\environments\ASSET_PROVENANCE.md') -Destination (Join-Path $output 'ASSET_PROVENANCE.md')
 Copy-Item -LiteralPath (Join-Path $project 'art\environments\ECHO_PORT_PROVENANCE.md') -Destination (Join-Path $output 'ECHO_PORT_PROVENANCE.md')
 Copy-Item -LiteralPath (Join-Path $project 'art\PIXEL_ASSET_PROVENANCE.md') -Destination (Join-Path $output 'PIXEL_ASSET_PROVENANCE.md')

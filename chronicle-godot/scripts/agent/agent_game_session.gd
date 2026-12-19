@@ -87,10 +87,11 @@ func _start(request: Dictionary) -> Dictionary:
 	var next_scenario: Variant = request.get("scenario", "generated_network")
 	var seed: Variant = request.get("seed", 81001)
 	var variant: Variant = request.get("economy_variant", "default")
-	var wilderness: bool = variant == "world_situation_v4"
-	var utility: bool = variant in ["world_situation_v3", "world_situation_v4"]
-	var situation_version := 2 if variant in ["world_situation_v2", "world_situation_v3", "world_situation_v4"] else 1
-	var situations: bool = variant in ["world_situation_v1", "world_situation_v2", "world_situation_v3", "world_situation_v4"]
+	var shared: bool = variant == "world_situation_v5"
+	var wilderness: bool = shared or variant == "world_situation_v4"
+	var utility: bool = wilderness or variant == "world_situation_v3"
+	var situation_version := 2 if utility or variant == "world_situation_v2" else 1
+	var situations: bool = situation_version == 2 or variant == "world_situation_v1"
 	var roaming: bool = variant == "world_roaming_v1" or situations
 	var short_actions: bool = variant == "world_adventure_v3" or roaming
 	var journey: bool = variant == "world_adventure_v2" or short_actions
@@ -113,7 +114,7 @@ func _start(request: Dictionary) -> Dictionary:
 	if utility:
 		options["journey_utility_version"] = 1
 	if wilderness:
-		options["wilderness_version"] = 1
+		options["wilderness_version"] = 2 if shared else 1
 	if situations:
 		options["situation_rules_version"] = situation_version
 	if body_rules:
@@ -208,7 +209,7 @@ func _refresh() -> void:
 				_view["situation_continuity"] = true
 				_view["journey_utility_version"] = int(_session().fixture_source_data.get("journey_utility_rules", {}).get("version", 0))
 				if _session().WildernessSetup.enabled(_session().fixture_source_data):
-					_view["wilderness_version"] = 1
+					_view["wilderness_version"] = int(_session().fixture_source_data.wilderness_rules.version)
 					_view["wilderness"] = _session().PlayerLife.Wilderness.outlook(_session())
 					_view["exploration_notes"] = _session().PlayerLife.Wilderness.notes(_session())
 					for fact: Dictionary in _session().stores.fact_store.list_facts():
@@ -216,6 +217,8 @@ func _refresh() -> void:
 							_view.knowledge.append("第%d天%02d时：%s" % [fact.day, fact.hour, fact.summary])
 				for situation: Dictionary in _view.situations:
 					situation.affordances = situation.affordances.map(_public_situation_choice)
+				if _view.get("wilderness_version") == 2:
+					_session().PlayerLife.Lake.describe(_session(), _view, projected.get("actions", []))
 	else:
 		_outpost_choices(projected)
 

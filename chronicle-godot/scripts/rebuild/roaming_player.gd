@@ -9,8 +9,8 @@ const WorldAudio = preload("res://scripts/rebuild/world_audio.gd")
 
 var agent = Agent.new()
 var slot := "situation_manual"
-var economy_variant := "world_situation_v4"
-var initial_seed := 81001
+var economy_variant := "world_situation_v5"
+var initial_seed := randi_range(1, 2147483647)
 var auto_load := true
 var busy := false
 var response: Dictionary = {}
@@ -45,6 +45,8 @@ var _audio: Node
 
 
 func _ready() -> void:
+	if "--mirror-trial" in OS.get_cmdline_user_args() and slot == "situation_manual":
+		slot = "mirror_trial_v5"
 	if "--authored-roaming" in OS.get_cmdline_user_args():
 		economy_variant = "world_roaming_v1"
 		if slot == "situation_manual":
@@ -234,6 +236,7 @@ func _confirm() -> void:
 		"act": _begin("act", {"choice_id": _pending_choice_id, "confirm": true})
 		"new":
 			auto_load = false
+			initial_seed = randi_range(1, 2147483647)
 			_begin("start", {"mode": "play", "scenario": "echo_realm", "seed": initial_seed, "economy_variant": economy_variant})
 		"load": _begin("load", {"slot": slot})
 		"quit":
@@ -249,8 +252,8 @@ func _render() -> void:
 		child.free()
 	var header := HBoxContainer.new()
 	_root.add_child(header)
-	var older_world: bool = response.get("observation", {}).get("situation_mode", false) and not response.get("observation", {}).get("situation_continuity", false)
-	var brand := _label(header, "CHRONICLE  /  " + ("旧世界" if older_world else "漫游"), 24)
+	var older_world: bool = response.get("observation", {}).get("situation_mode", false) and response.observation.get("wilderness_version", 0) != 2
+	var brand := _label(header, "CHRONICLE  /  " + ("旧世界" if older_world else ("镜湖试玩" if slot == "mirror_trial_v5" else "漫游")), 24)
 	brand.tooltip_text = "此存档保留原来的世界规则。选择新旅途可体验新版；不会立即覆盖旧保存。" if older_world else ""
 	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_button(header, "保存", func() -> void: _begin("save", {"slot": slot, "overwrite": true}))
@@ -444,7 +447,8 @@ func _render_choices(rows: Array, empty_text: String) -> void:
 		var group := Presentation.family(row)
 		if page == "scene" and (int(row.get("goal_priority", 0)) > 0 or row.get("foreground", false)) and not str(row.id).begins_with("service:bed:") and not row.has("wilderness_family"):
 			group = ""
-		if page == "scene" and response.get("observation", {}).get("situation_mode", false) and row.get("kind") == "travel" and int(row.get("goal_priority", 0)) == 0:
+		var lake_path: bool = response.observation.get("wilderness_version") == 2 and str(row.id).begins_with("wilderness_route.") and response.observation.get("wilderness", {}).is_empty()
+		if page == "scene" and not lake_path and response.get("observation", {}).get("situation_mode", false) and row.get("kind") == "travel" and int(row.get("goal_priority", 0)) == 0:
 			group = "选择去向"
 		if group != "":
 			if not groups.has(group):
@@ -537,6 +541,8 @@ func _render_collection() -> void:
 		log_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		scroll.add_child(log_box)
 		var feedback: Dictionary = view.get("feedback", {})
+		if view.has("lake_chronicle"):
+			_label(log_box, "镜湖纪事 · " + str(view.lake_chronicle), 20)
 		_label(log_box, str(feedback.get("title", "")) + "\n" + str(feedback.get("body", "")), 20)
 		for detail: Variant in feedback.get("details", []):
 			_label(log_box, str(detail), 18)

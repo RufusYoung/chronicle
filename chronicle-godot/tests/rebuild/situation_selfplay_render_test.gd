@@ -9,6 +9,8 @@ func run() -> void:
 	output = "user://tests/situation_selfplay_render"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(output))
 	var viewer = Scene.instantiate()
+	viewer.initial_seed = 81001
+	viewer.economy_variant = "world_situation_v4"
 	viewer.auto_load = false
 	viewer.slot = "selfplay_render_only"
 	root.add_child(viewer)

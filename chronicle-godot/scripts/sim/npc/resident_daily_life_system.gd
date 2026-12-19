@@ -12,6 +12,7 @@ const Assistance = preload("res://scripts/sim/npc/community_assistance.gd")
 const Budget = preload("res://scripts/sim/economy/household_food_budget.gd")
 const Subsistence = preload("res://scripts/sim/npc/resident_subsistence.gd")
 const Choice = preload("res://scripts/sim/npc/resident_activity_choice.gd")
+const Outing = preload("res://scripts/sim/npc/lake_outing.gd")
 const WorkOpportunities = preload("res://scripts/sim/economy/resident_work_opportunities.gd")
 const CommunityLife = preload("res://scripts/sim/npc/community_life.gd")
 const CommunityKnowledge = preload("res://scripts/sim/npc/community_knowledge.gd")
@@ -249,6 +250,12 @@ func resolve_tick(snapshot: Variant, tick: Dictionary, config: Dictionary,
 							elif FoodAccess.balance(food_items, id) > 0:
 								Choice.propose(proposals, "resupply", site, "seeking_work", "作业用品不足，去已知的生产地当面询价", demand.source_fact_ids, str(demand.get("intent_id", "work_supply")))
 			var effective_choice := choice_config.duplicate(true)
+			if not must_rest and config.has("mirror_sites") and not proposals.any(func(r: Dictionary) -> bool: return r.kind in ["haul", "care"]):
+				for site: Dictionary in config.mirror_sites:
+					var outing := Outing.proposal(snapshot, actor, tick, site, food_config, profiles)
+					if not outing.is_empty():
+						effective_choice.weights["explore"] = int(outing.score)
+						Choice.propose(proposals, "explore", outing.place, "exploring", outing.reason, outing.sources, "lake")
 			effective_choice["situation_version"] = int(config.get("situation_rules", {}).get("version", 0))
 			var guesthouse: Dictionary = actor.get("guesthouse_rules", {})
 			if not must_rest and guesthouse.get("version") == 1 and hour >= int(guesthouse.open_hour) and hour < int(guesthouse.close_hour):

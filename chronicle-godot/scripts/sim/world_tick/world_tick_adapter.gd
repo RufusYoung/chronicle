@@ -59,6 +59,7 @@ const OrganizationLifecycleSystemModel = preload(
 const TransactionWorldWriterModel = preload("res://scripts/sim/transaction/transaction_world_writer.gd")
 const TickEventSchemaModel = preload("res://scripts/sim/world_tick/tick_event_schema.gd")
 const DailyLife = preload("res://scripts/sim/npc/resident_daily_life_system.gd")
+const Outing = preload("res://scripts/sim/npc/lake_outing.gd")
 const CommunityLife = preload("res://scripts/sim/npc/community_life.gd")
 const WorldDanger = preload("res://scripts/sim/combat/world_danger_system.gd")
 const Community = preload("res://scripts/sim/organization/local_cooperation.gd")
@@ -375,6 +376,11 @@ func apply_tick_event(context: Variant, stores: Dictionary, tick_event: Dictiona
 				return _failure_result(event, "resident_activity_rejected", stores)
 			livelihood_results.append_array(activity_results)
 			livelihood_events.append_array(activity_data.get("events", []))
+			if elapsed_hours > 0 and daily_life_config.has("mirror_sites"):
+				var outing_snapshot = snapshot_builder.build_snapshot(context, stores, true, round_event)
+				for site: Dictionary in daily_life_config.mirror_sites:
+					if not Outing.resolve(outing_snapshot, stores, round_event, site, writer, livelihood_results):
+						return _failure_result(event, "lake_outing_rejected", stores)
 			if WorldDanger.enabled(danger_config):
 				var contact := WorldDanger.new().run_tick(context, stores, round_event, danger_config, registry, writer, true)
 				if not contact.ok:

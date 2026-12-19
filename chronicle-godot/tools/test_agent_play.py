@@ -16,6 +16,38 @@ def client(**kwargs):
 
 
 class TransportTest(unittest.TestCase):
+    def test_mirror_risk_native_restore_and_exit(self):
+        with client(timeout=90) as game:
+            def act(response, prefix):
+                row = next(c for c in response["choices"] if c["enabled"] and c["id"].startswith(prefix))
+                result = game.request("act", choice_id=row["choice_id"], confirm=True)
+                self.assertTrue(result["ok"], result.get("receipt"))
+                return result
+
+            r = game.request("start", mode="play", scenario="echo_realm", seed=944702,
+                             economy_variant="world_situation_v5")
+            self.assertEqual(r["observation"]["wilderness_version"], 2)
+            for prefix in ("wilderness_route.", "shore_survey:rubble", "shore_survey:cleft", "lake:watch:"):
+                r = act(r, prefix)
+            self.assertEqual(r["observation"]["lake_moment"]["id"], "first_call")
+            r = act(r, "shore_take:rubble:")
+            self.assertEqual(r["observation"]["lake_moment"]["id"], "lost")
+            self.assertEqual(r["observation"]["player"]["health"], 98)
+            self.assertFalse(any(c["enabled"] and c["id"].startswith("shore_take:") for c in r["choices"]))
+            slot = f"mirror_protocol_{os.getpid()}"
+            self.assertTrue(game.request("save", slot=slot, overwrite=True)["ok"])
+        with client(timeout=90) as game:
+            self.assertTrue(game.request("start", mode="play", scenario="echo_realm", seed=81001,
+                                         economy_variant="world_situation_v4")["ok"])
+            restored = game.request("load", slot=slot)
+            self.assertTrue(restored["ok"], restored.get("error"))
+            self.assertEqual(restored["observation"], r["observation"])
+            self.assertEqual(restored["choices"], r["choices"])
+            self.assertTrue(act(restored, "lake:listen:")["observation"]["knows_call"])
+            returned = act(game.request("load", slot=slot), "wilderness_route.")
+            self.assertIn("失足", returned["observation"]["lake_chronicle"])
+            self.assertIn("空手归来", returned["observation"]["lake_chronicle"])
+
     def test_wilderness_public_survey_native_restore_and_wait(self):
         with client(timeout=90) as game:
             opened = game.request("start", mode="play", scenario="echo_realm", seed=81009,

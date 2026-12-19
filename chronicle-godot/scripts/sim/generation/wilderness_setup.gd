@@ -4,21 +4,52 @@ const Rules = preload("res://scripts/sim/generation/journey_content_setup.gd")
 const PATH := "res://data/sim/raw/content/echo_port_wilderness_v1.json"
 
 
-static func load_rules() -> Dictionary:
-	return JSON.parse_string(FileAccess.get_file_as_string(PATH))
+static func load_rules(version: int = 1) -> Dictionary:
+	var pack: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	if version == 2:
+		pack.version = 2
+		pack["mirror"] = JSON.parse_string(FileAccess.get_file_as_string("res://data/sim/raw/content/mirror_lake_v1.json"))
+	return pack
+
+
+static func shared(fixture: Dictionary) -> bool:
+	return fixture.get("wilderness_rules", {}).get("version") == 2
+
+
+static func sites(fixture: Dictionary) -> Array:
+	var rows: Array = []
+	var start: Dictionary = fixture.get("world_time", {})
+	for definition: Dictionary in fixture.wilderness_rules.sites:
+		var site := definition.duplicate(true)
+		site["binding"] = fixture.wilderness_generated.sites[site.id]
+		site["origin"] = int(start.get("day", 1)) * 24 + int(start.get("hour", 8))
+		site["rules"] = fixture.wilderness_rules.mirror
+		site["seed"] = int(fixture.get("challenge_seed", 1))
+		rows.append(site)
+	return rows
 
 
 static func enabled(fixture: Dictionary) -> bool:
-	return fixture.get("wilderness_rules", {}).get("version") == 1
+	return int(fixture.get("wilderness_rules", {}).get("version", 0)) in [1, 2]
 
 
 static func configure(fixture: Dictionary, registry: Variant) -> String:
 	if not fixture.has("wilderness_rules"):
 		return "wilderness_missing_rules" if fixture.has("wilderness_generated") else ""
 	var pack: Variant = fixture.wilderness_rules
-	if not pack is Dictionary or not Rules._integer(pack.get("version"), 1, 1) or not Rules._keys_valid(pack, ["version", "source_note", "sites"]) \
+	if not pack is Dictionary or not Rules._integer(pack.get("version"), 1, 2) or not Rules._keys_valid(pack, ["version", "source_note", "sites", "mirror"] if pack.get("version") == 2 else ["version", "source_note", "sites"]) \
 			or not pack.get("sites") is Array or pack.sites.is_empty():
 		return "wilderness_rules_invalid"
+	if shared(fixture):
+		var rules: Variant = pack.get("mirror")
+		if not rules is Dictionary or not Rules._keys_valid(rules, ["version", "source_note", "bird_period", "call_hours", "penalty", "outing_score", "moments"]) \
+				or rules.get("version") != 1 or not Rules._integer(rules.get("bird_period"), 2, 12) \
+				or not Rules._integer(rules.get("call_hours"), 1, int(rules.bird_period) - 1) \
+				or not Rules._integer(rules.get("penalty"), 1, 4) or not Rules._integer(rules.get("outing_score"), 1, 80):
+			return "mirror_rules_invalid"
+		var error := validate_moments(rules.get("moments"))
+		if error != "":
+			return error
 	if fixture.get("journey_utility_rules", {}).get("version") != 1:
 		return "wilderness_requires_utility_world"
 	var ids := []
@@ -103,6 +134,23 @@ static func configure(fixture: Dictionary, registry: Variant) -> String:
 				compiled.item_ids.append(id)
 	fixture["wilderness_generated"] = compiled
 	compiled["signature"] = signature(fixture)
+	return ""
+
+
+static func validate_moments(moments: Variant) -> String:
+	if not moments is Array or moments.is_empty():
+		return "missing_shore_moments"
+	var ids := []
+	for m: Variant in moments:
+		if not m is Dictionary or not Rules._keys_valid(m, ["id", "text", "actions"]) \
+				or not m.get("id") is String or str(m.id).strip_edges() == "" or m.id in ids \
+				or not m.get("text") is String or str(m.text).strip_edges() == "" or str(m.text).length() > 34 \
+				or not m.get("actions") is Array or m.actions.size() != 2 or m.actions[0] == m.actions[1]:
+			return "invalid_shore_moment"
+		for prefix: Variant in m.actions:
+			if prefix not in ["lake:recover:", "lake:listen:", "lake:warn:", "lake:guide:", "lake:assist:", "lake:mark:", "lake:give:", "shore_take:", "shore_wait", "shore_survey:"]:
+				return "unsupported_shore_action"
+		ids.append(m.id)
 	return ""
 
 

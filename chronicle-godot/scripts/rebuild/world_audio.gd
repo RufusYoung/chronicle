@@ -90,6 +90,10 @@ static func cue_for(method: String, result: Dictionary, before: Dictionary, afte
 		return "warning"
 	if int(after.get("player", {}).get("health", 100)) < int(before.get("player", {}).get("health", 100)):
 		return "warning"
+	if after.get("knows_call", false) and not before.get("knows_call", false):
+		return "growth"
+	if after.get("lake_call", false) and not before.get("lake_call", false):
+		return "warning"
 	var old := {}
 	for feature: Dictionary in before.get("equipment_journal", {}).get("features", []):
 		old[feature.id] = feature.get("rank", feature.get("acquired", false))
