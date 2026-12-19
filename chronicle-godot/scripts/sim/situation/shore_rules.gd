@@ -129,7 +129,7 @@ static func settle(result: Variant, actor: String, state: Dictionary, item: Dict
 		"water_epoch": plan.water_epoch, "location_id": place, "day": day, "penalty": plan.penalty,
 		"item_name": item.display_name, "injury": 0 if passed else mini(int(state.get("health", 100)) - 1, int(plan.damage)),
 		"hour": hour, "source_fact_ids": sources, "summary": body if who == "你" else ("%s取回了%s。" if passed else "%s没能取到%s，失足受伤。") % [who, item.display_name]})
-	return {"body": body, "title": title, "compact": compact}
+	return {"body": body, "title": title, "compact": compact, "passed": passed}
 
 
 static func wear_rope(tick: int, result: Variant, item: Dictionary, fact_id: String, sources: Array) -> String:

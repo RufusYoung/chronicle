@@ -87,7 +87,8 @@ func _start(request: Dictionary) -> Dictionary:
 	var next_scenario: Variant = request.get("scenario", "generated_network")
 	var seed: Variant = request.get("seed", 81001)
 	var variant: Variant = request.get("economy_variant", "default")
-	var shared: bool = variant == "world_situation_v5"
+	var invitation: bool = variant == "world_situation_v6"
+	var shared: bool = invitation or variant == "world_situation_v5"
 	var wilderness: bool = shared or variant == "world_situation_v4"
 	var utility: bool = wilderness or variant == "world_situation_v3"
 	var situation_version := 2 if utility or variant == "world_situation_v2" else 1
@@ -115,6 +116,8 @@ func _start(request: Dictionary) -> Dictionary:
 		options["journey_utility_version"] = 1
 	if wilderness:
 		options["wilderness_version"] = 2 if shared else 1
+		if invitation:
+			options["invitation_version"] = 1
 	if situations:
 		options["situation_rules_version"] = situation_version
 	if body_rules:
@@ -507,7 +510,7 @@ func _public_situation_choice(choice: Dictionary) -> Dictionary:
 		"minutes", "hours", "intent", "subject_id", "wanted_id", "item_id", "item_instance_id", "item_def_id", "slot_id", "clear_slots",
 		"price", "amount", "quantity", "route_id", "destination_id", "destination_name", "source_fact_id", "lead_kind", "purpose", "lead_priority",
 		"approach_id", "required_roll", "check_label", "goal_priority", "goal_effect", "interest_promoted", "foreground", "output_item_def_ids",
-		"wilderness_family", "item_description", "choice_summary", "lake_rescue"]:
+		"wilderness_family", "item_description", "choice_summary", "lake_rescue", "invitation"]:
 		if choice.has(key):
 			public[key] = choice[key]
 	return public

@@ -7,10 +7,11 @@ const FONT = preload("res://art/fonts/SourceHanSerifSC-VF.ttf")
 const EquipmentPanel = preload("res://scripts/rebuild/equipment_journal_panel.gd")
 const WorldAudio = preload("res://scripts/rebuild/world_audio.gd")
 const Portraits = preload("res://scripts/rebuild/pixel_portraits.gd")
+const JourneyPage = preload("res://scripts/rebuild/journey_page.gd")
 
 var agent = Agent.new()
 var slot := "situation_manual"
-var economy_variant := "world_situation_v5"
+var economy_variant := "world_situation_v6"
 var initial_seed := randi_range(1, 2147483647)
 var auto_load := true
 var busy := false
@@ -28,6 +29,7 @@ var _worker: Thread
 var _serial := 0
 var _operation := ""
 var _root: VBoxContainer
+var _margin: MarginContainer
 var _body: HBoxContainer
 var _story: VBoxContainer
 var _choices: VBoxContainer
@@ -43,11 +45,15 @@ var _quit_after_save := false
 var _discard_button: Button
 var _menu: AcceptDialog
 var _audio: Node
+var heading_font := FontVariation.new()
 
 
 func _ready() -> void:
 	if "--mirror-trial" in OS.get_cmdline_user_args() and slot == "situation_manual":
+		slot = "mirror_trial_v6"
+	elif "--mirror-trial-v5" in OS.get_cmdline_user_args() and slot == "situation_manual":
 		slot = "mirror_trial_v5"
+		economy_variant = "world_situation_v5"
 	if "--authored-roaming" in OS.get_cmdline_user_args():
 		economy_variant = "world_roaming_v1"
 		if slot == "situation_manual":
@@ -57,7 +63,12 @@ func _ready() -> void:
 	agent.control_source = "native_ui"
 	get_tree().auto_accept_quit = false
 	var theme_resource := Theme.new()
-	theme_resource.default_font = FONT
+	var body_font := FontVariation.new()
+	body_font.base_font = FONT
+	body_font.variation_opentype = {0x77676874: 430} # OpenType 'wght'
+	heading_font.base_font = FONT
+	heading_font.variation_opentype = {0x77676874: 650}
+	theme_resource.default_font = body_font
 	theme_resource.default_font_size = 20
 	theme_resource.set_color("font_color", "Label", Color("e5dfcf"))
 	for state: String in ["normal", "hover", "pressed", "focus", "disabled"]:
@@ -72,11 +83,12 @@ func _ready() -> void:
 		theme_resource.set_stylebox(state, "Button", box)
 	theme = theme_resource
 	var background := ColorRect.new()
-	background.color = Color("101917")
+	background.color = JourneyPage.INK
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
 	var margin := MarginContainer.new()
+	_margin = margin
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side: String in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 24)
@@ -102,7 +114,20 @@ func _ready() -> void:
 	var help := VBoxContainer.new()
 	help.add_theme_constant_override("separation", 16)
 	_menu.add_child(help)
-	var instructions := _label(help, "自由漫游，无需先谋生。\n现场：看清局面，问话或用自己的物品介入。\n地图：查看路线，随时选择离开。\n行囊与人物：查看装备、属性和成长。\n买卖：对方必须在场，并且有钱或有货。\n普通结果留在现场，不必额外点击继续。\n阅读不耗时；等候可被眼前变化打断。\n未知的事情先问清楚，不保证一定有收获。\n请主动保存。Esc 打开此菜单。", 18)
+	var actions := HBoxContainer.new()
+	help.add_child(actions)
+	for entry: Array in [["save","保存"], ["load","读档"], ["new","新旅途"]]:
+		var cmd: String = entry[0]
+		var button := Button.new()
+		button.text = entry[1]
+		actions.add_child(button)
+		button.pressed.connect(func() -> void:
+			_menu.hide()
+			if cmd == "save":
+				_begin("save", {"slot": slot, "overwrite": true})
+			else:
+				_ask(cmd, "读取上次保存，放弃未保存的进展？" if cmd == "load" else "重新踏上旅途？主动保存前不会覆盖原来的存档。"))
+	var instructions := _label(help, "阅读、查看地图和行囊不耗时。\n「另作打算」里可以选路、交谈、休整或谋生。\n点「手记」查看完整结果和旧消息。\n旧档保留原规则；开启新旅途可遇到主动邀约。\n请主动保存。Esc 打开菜单。", 18)
 	instructions.custom_minimum_size.x = 620
 	instructions.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_audio.install_control(help)
@@ -189,7 +214,7 @@ func _process(_delta: float) -> void:
 	if command in ["start", "load"]:
 		print("CHRONICLE_WORLD_READY " + JSON.stringify({"surface": "roaming", "journey_version": agent.model.session.fixture_source_data.get("journey_rules", {}).get("version"), "situation_version": agent.model.session.fixture_source_data.get("situation_rules", {}).get("version", 0), "elapsed_hours": agent.model.session.elapsed_hours_since_start}))
 	if command == "save":
-		_toast.text = "旅途已保存在独立试玩槽。" if slot == "mirror_trial_v5" else "旅途已保存到当前手动槽。"
+		_toast.text = "旅途已保存在独立试玩槽。" if slot.begins_with("mirror_trial_") else "旅途已保存到当前手动槽。"
 		_toast.show()
 		if _quit_after_save:
 			get_tree().quit()
@@ -251,10 +276,19 @@ func _render() -> void:
 	_root.add_theme_constant_override("separation", 6 if get_viewport_rect().size.y < 800 else 10)
 	for child: Node in _root.get_children():
 		child.free()
+	var immersive: bool = response.get("observation", {}).get("wilderness_version", 0) == 2
+	for side: String in ["left", "right", "top", "bottom"]:
+		_margin.add_theme_constant_override("margin_" + side, 0 if immersive else 24)
+	if immersive:
+		JourneyPage.start(self)
+		return
+	if response.is_empty() and busy:
+		_toast = _label(_root, "镜湖  /  正在启程", 22)
+		return
 	var header := HBoxContainer.new()
 	_root.add_child(header)
 	var older_world: bool = response.get("observation", {}).get("situation_mode", false) and response.observation.get("wilderness_version", 0) != 2
-	var brand := _label(header, "CHRONICLE  /  " + ("旧世界" if older_world else ("镜湖试玩" if slot == "mirror_trial_v5" else "漫游")), 24)
+	var brand := _label(header, "CHRONICLE  /  " + ("旧世界" if older_world else ("镜湖试玩" if slot == "mirror_trial_v6" else "漫游")), 24)
 	brand.tooltip_text = "此存档保留原来的世界规则。选择新旅途可体验新版；不会立即覆盖旧保存。" if older_world else ""
 	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_button(header, "保存", func() -> void: _begin("save", {"slot": slot, "overwrite": true}))
@@ -323,26 +357,7 @@ func _render() -> void:
 				offset = 0
 				_render())
 			_story.add_child(selector)
-		var heading_parent: Control = _story
-		if page == "scene" and projected.eyebrow == "眼前的局面" and response.observation.get("wilderness_version") == 2:
-			for person: Dictionary in situations:
-				if person.subject_id != projected.get("speaker", ""):
-					continue
-				var face := Portraits.portrait(person.subject_id, int(person.get("portrait_band", -1)))
-				if face == null:
-					break
-				heading_parent = HBoxContainer.new()
-				_story.add_child(heading_parent)
-				var portrait := TextureRect.new()
-				portrait.name = "PresentSpeaker"
-				portrait.texture = face
-				portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-				portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-				portrait.custom_minimum_size = Vector2(40, 40)
-				portrait.tooltip_text = person.title
-				heading_parent.add_child(portrait)
-				break
-		_heading = _label(heading_parent, str(projected.title), 28)
+		_heading = _label(_story, str(projected.title), 28)
 		_paragraph = _label(_story, str(projected.body), 21)
 		if response.get("observation", {}).get("situation_continuity", false):
 			_paragraph.max_lines_visible = 5 if get_viewport_rect().size.y < 850 else 7
@@ -390,13 +405,15 @@ func _render() -> void:
 		_button(footer, "回到行动结果", func() -> void: _navigate("scene"))
 
 
-func _render_goal_controls() -> void:
+func _render_goal_controls(parent: Control = null) -> void:
+	if parent == null:
+		parent = _root
 	var pairing: Dictionary = response.get("observation", {}).get("goal_pressure", {})
 	if pairing.is_empty():
 		return
 	var bar := HBoxContainer.new()
 	bar.name = "GoalControls"
-	_root.add_child(bar)
+	parent.add_child(bar)
 	var caption := _label(bar, "当前打算", 17)
 	caption.modulate = Color("bfaa7b")
 	caption.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -430,7 +447,7 @@ func _render_goal_controls() -> void:
 	var clear := _button(bar, "放下这条线索" if pairing.get("interest", {}).get("question_status") == "resolved" else "暂时不管", func() -> void: _begin("set_goal", {"goal_id": ""}))
 	clear.disabled = busy or selected.is_empty()
 	if not selected.is_empty() and not (page == "scene" and pairing.get("interest", {}).get("promoted", false) and focus_subject == ""):
-		var pressure := _label(_root, str(pairing.get("pressure", "")), 17)
+		var pressure := _label(parent, str(pairing.get("pressure", "")), 17)
 		pressure.name = "GoalPressure"
 		pressure.max_lines_visible = 2
 		pressure.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

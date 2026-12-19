@@ -61,7 +61,7 @@ func _probe_roaming(viewer: Variant) -> void:
 	if viewer.response.get("observation", {}).get("wilderness_version", 0) == 1:
 		profile = "world_situation_v4"
 	elif viewer.response.get("observation", {}).get("wilderness_version", 0) == 2:
-		profile = "world_situation_v5"
+		profile = "world_situation_v6" if viewer.response.observation.get("invitation_version") == 1 else "world_situation_v5"
 	print("CHRONICLE_FIRST_CONTROLLABLE_FRAME " + JSON.stringify({"ok": ok, "elapsed_hours": elapsed, "surface": "roaming", "profile": profile, "renderer": RenderingServer.get_current_rendering_method()}))
 	get_tree().quit(0 if ok else 1)
 

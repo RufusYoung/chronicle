@@ -319,8 +319,15 @@ static func advance_block(session: Variant, selected: Dictionary) -> Dictionary:
 				stop = "眼前的人或消息改变，先看看现场"
 				break
 	var after: Variant = session.get_snapshot()
-	return session.PlayerLife.feedback({"success": true, "hours": count}, "%d小时过去，%s。疲劳%d→%d，健康%d→%d，食物%d→%d。" % [
-		count, stop, before.player.fatigue, after.player.fatigue, before.player.health, after.player.health, before.player.food_count, after.player.food_count])
+	var changes: Array[String] = []
+	for key: String in ["fatigue", "health", "food_count"]:
+		if before.player[key] != after.player[key]:
+			var label: String = {"fatigue": "疲劳", "health": "健康", "food_count": "食物"}[key]
+			changes.append("%s%d→%d" % [label, before.player[key], after.player[key]])
+	var text := "%d小时过去，%s。" % [count, stop]
+	if not changes.is_empty():
+		text += "，".join(changes) + "。"
+	return session.PlayerLife.feedback({"success": true, "hours": count}, text)
 
 
 static func known_information(session: Variant) -> Array:

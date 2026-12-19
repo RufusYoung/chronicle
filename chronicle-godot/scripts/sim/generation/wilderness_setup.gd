@@ -42,7 +42,8 @@ static func configure(fixture: Dictionary, registry: Variant) -> String:
 		return "wilderness_rules_invalid"
 	if shared(fixture):
 		var rules: Variant = pack.get("mirror")
-		if not rules is Dictionary or not Rules._keys_valid(rules, ["version", "source_note", "bird_period", "call_hours", "penalty", "outing_score", "moments"]) \
+		if not rules is Dictionary or not Rules._keys_valid(rules, ["version", "source_note", "bird_period", "call_hours", "penalty", "outing_score", "moments", "invitation_version"]) \
+				or (rules.has("invitation_version") and not Rules._integer(rules.invitation_version, 1, 1)) \
 				or rules.get("version") != 1 or not Rules._integer(rules.get("bird_period"), 2, 12) \
 				or not Rules._integer(rules.get("call_hours"), 1, int(rules.bird_period) - 1) \
 				or not Rules._integer(rules.get("penalty"), 1, 4) or not Rules._integer(rules.get("outing_score"), 1, 80):

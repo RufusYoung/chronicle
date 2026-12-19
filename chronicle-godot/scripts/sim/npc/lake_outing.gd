@@ -75,7 +75,8 @@ static func proposal(snapshot: Variant, actor: Dictionary, tick: Dictionary, sit
 		score += 15
 	if state.get("temperament") == "cautious" and not invited:
 		score -= 12
-	return {"place": place, "sources": sources, "reason": reason, "score": score - int(state.get("fatigue", 0)) * 2}
+	return {"place": place, "sources": sources, "reason": reason, "score": score - int(state.get("fatigue", 0)) * 2,
+		"seeking": "rope" if needs_tool else ("weapon" if needs_gear else "tools")}
 
 
 static func resolve(snapshot: Variant, stores: Dictionary, tick: Dictionary, site: Dictionary, writer: Variant, results: Array) -> bool:

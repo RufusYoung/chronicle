@@ -16,6 +16,47 @@ def client(**kwargs):
 
 
 class TransportTest(unittest.TestCase):
+    def test_mirror_offer_shared_cost_and_one_use_help(self):
+        slot = f"mirror_offer_{os.getpid()}"
+
+        def take(prefix):
+            nonlocal r
+            row = next(c for c in r["choices"] if c["enabled"] and c["id"].startswith(prefix))
+            r = game.request("act", choice_id=row["choice_id"], confirm=True)
+            self.assertTrue(r["ok"], r.get("receipt"))
+
+        def risk():
+            return next(c["choice_summary"] for c in r["choices"]
+                        if c["enabled"] and c["id"].startswith("shore_take:rubble:"))
+
+        with client(timeout=90) as game:
+            for seed, version in [(81001, 5), (944702, 6), (81001, 6)]:
+                r = game.request("start", mode="play", scenario="echo_realm", seed=seed,
+                                 economy_variant=f"world_situation_v{version}")
+                self.assertEqual(r["observation"]["invitation_version"], int(version == 6))
+                offers = [c for c in r["choices"] if c.get("invitation")]
+                self.assertEqual(bool(offers), seed == 81001 and version == 6)
+            guest = min(offers, key=lambda c: c["subject_id"])
+            self.assertFalse(guest["requires_confirmation"])
+            partner = guest["subject_id"]
+            take(guest["id"])
+            self.assertEqual(r["observation"]["player"]["fatigue"], 2)
+            take("shore_survey:rubble")
+            self.assertIn("3/6", risk())
+            self.assertTrue(game.request("save", slot=slot, overwrite=True)["ok"])
+        with client(timeout=90) as game:
+            saved = r
+            game.request("start", mode="play", scenario="echo_realm", seed=81001,
+                         economy_variant="world_situation_v5")
+            r = game.request("load", slot=slot)
+            self.assertEqual(r["observation"], saved["observation"])
+            self.assertEqual(r["choices"], saved["choices"])
+            take("lake:foothold:" + partner)
+            self.assertIn("5/6", risk())
+            self.assertFalse(any(c["id"] == "lake:foothold:" + partner for c in r["choices"]))
+            take("lake:walk:" + partner)
+            self.assertIn("结伴折返", r["observation"]["lake_chronicle"])
+
     def test_mirror_witness_escort_and_dated_lead(self):
         with client(timeout=90) as game:
             r = game.request("start", mode="play", scenario="echo_realm", seed=81001,

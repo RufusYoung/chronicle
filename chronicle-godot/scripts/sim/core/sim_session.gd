@@ -310,10 +310,14 @@ func start_from_fixture_path(
 		return _start_failure("unsupported_journey_utility_version")
 	if options.get("journey_utility_version", 0) == 1:
 		fixture["journey_utility_rules"] = PlayerLife.Utility.PROFILE.duplicate(true)
+	if options.get("invitation_version", 0) not in [0, 1] or (options.get("invitation_version", 0) == 1 and options.get("wilderness_version") != 2):
+		return _start_failure("invalid_invitation_version")
 	if options.get("wilderness_version", 0) not in [0, 1, 2]:
 		return _start_failure("unsupported_wilderness_version")
 	if options.get("wilderness_version", 0) > 0:
 		fixture["wilderness_rules"] = WildernessSetup.load_rules(int(options.wilderness_version))
+		if options.get("invitation_version") == 1:
+			fixture.wilderness_rules.mirror["invitation_version"] = 1
 	var result := start_from_fixture_data(fixture, raw_rule_paths)
 	if bool(result.get("success", false)):
 		if (

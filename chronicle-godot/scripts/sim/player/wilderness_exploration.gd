@@ -162,6 +162,7 @@ static func execute(session: Variant, id: String) -> Dictionary:
 	var result := Result.new()
 	var body := ""
 	var compact := ""
+	var recovered := ""
 	var title := "看清了" + str(feature.name)
 	var minutes := 10
 	var rng_before: int = session.challenge_rng.state
@@ -189,6 +190,8 @@ static func execute(session: Variant, id: String) -> Dictionary:
 		body = outcome.body
 		title = outcome.title
 		compact = outcome.compact
+		if outcome.passed:
+			recovered = item_id
 	Brief.append(result, session, minutes)
 	result.mark_resolved("wilderness_action")
 	if not session.writer.apply_result(result, session.stores):
@@ -196,6 +199,8 @@ static func execute(session: Variant, id: String) -> Dictionary:
 		return {"success": false, "error": result.error_reason}
 	var response := Brief.advance(session, "wilderness_action", minutes)
 	response["player_life_feedback"] = {"title": title, "body": body, "compact_body": compact, "details": [], "summary_details": []}
+	if recovered != "":
+		response.player_life_feedback["recovered_item_id"] = recovered
 	return response
 
 
